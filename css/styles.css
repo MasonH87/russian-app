@@ -398,3 +398,7 @@ input.text:focus,textarea.text:focus{border-color:var(--accent)}
 .lvl-2{background:rgba(251,146,60,.2);color:#fb923c}
 .lvl-3{background:var(--red-soft);color:var(--red)}
 .pod .big{font-size:1.7rem;font-weight:800;line-height:1.25}
+
+/* speaking focus */
+.speak-en{font-size:1.5rem;font-weight:800;margin-top:6px;color:var(--text)}
+.speak-text.hidden-ru{filter:blur(10px);opacity:.35;user-select:none;transition:filter .4s,opacity .4s}

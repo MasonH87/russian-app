@@ -4,6 +4,8 @@ import { LETTERS } from '../data/alphabet.js';
 import { state } from './state.js';
 import { mastery } from './srs.js';
 import { sample, stripStress, norm } from './util.js';
+import { speakingFocus } from './focus.js';
+import { canListen } from './audio.js';
 
 const display = l => `${l.up} ${l.low}`;
 
@@ -28,6 +30,17 @@ function wordExercise(w) {
     return r < 0.5
       ? { type: 'mc', prompt: 'What does this mean?', big: w.ru, audio: w.ru, options: [w.en, ...ds.map(d => d.en)], answer: w.en }
       : { type: 'mc', prompt: `Which one means “${w.en}”?`, options: [w.ru, ...ds.map(d => d.ru)], answer: w.ru, speakOptions: true };
+  }
+  if (speakingFocus()) {
+    // No typing: produce it by speaking (speech recognition), or recognise it by ear.
+    const speech = state.settings.speakExercises !== false && canListen();
+    const listenPick = { type: 'mc', prompt: 'Which one did you hear?', audio: w.ru, options: [w.ru, ...ds.map(d => d.ru)], answer: w.ru, hint: w.en, speakOptions: false };
+    const sayIt = { type: 'speak', text: w.ru, en: w.en, hide: true, accept: w.accept };
+    if (lvl === 'known') {
+      if (isPhrase && r < 0.4) return { type: 'tiles', prompt: `Translate: ${w.en}`, answer: w.ru, tiles: tilesFor(w, ds), accept: w.accept };
+      return speech && r < 0.75 ? sayIt : listenPick;
+    }
+    return speech && r < 0.85 ? sayIt : listenPick;
   }
   if (lvl === 'known') {
     if (isPhrase && r < 0.6) return { type: 'tiles', prompt: `Translate: ${w.en}`, answer: w.ru, tiles: tilesFor(w, ds), accept: w.accept };

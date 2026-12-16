@@ -5,6 +5,7 @@ import { addItems } from '../srs.js';
 import { XP, checkBadges } from '../gamify.js';
 import { getLesson, getUnit, lessonItemIds, ACTIVE_UNITS, unitUnlocked, GATE } from '../content.js';
 import { COINS, useDoubleXP } from '../shop.js';
+import { adaptAll, pronunciationDrills } from '../focus.js';
 import { addCoins } from '../state.js';
 import { runSession } from '../session.js';
 import { audioBtn } from '../exercises.js';
@@ -16,7 +17,9 @@ export function openLesson(id) {
   const found = getLesson(id);
   if (!found) return toast('Lesson not found');
   const { unit, lesson } = found;
-  const exercises = filterSpeak((lesson.build ? lesson.build() : lesson.exercises).map(e => ({ ...e })));
+  const pool = [...(lesson.vocab || []), ...unit.lessons.flatMap(l => l.vocab || [])];
+  const base = (lesson.build ? lesson.build() : lesson.exercises).map(e => ({ ...e }));
+  const exercises = filterSpeak([...adaptAll(base, pool), ...pronunciationDrills(lesson.vocab, 2)]);
   runSession({
     lecture: lesson.lecture || [],
     exercises,
@@ -82,7 +85,8 @@ function buildTest(unit) {
 export function openTest(unitId) {
   const unit = getUnit(unitId);
   if (!unit || !unit.test) return toast('Test not found');
-  const exercises = filterSpeak(shuffle(buildTest(unit)).map(e => ({ ...e })));
+  const pool = unit.lessons.flatMap(l => l.vocab || []);
+  const exercises = filterSpeak(adaptAll(shuffle(buildTest(unit)).map(e => ({ ...e })), pool));
   runSession({
     lecture: [{ title: `🏆 ${unit.test.title}`, html: `<p>${unit.test.desc || ''}</p><div class="callout"><p>Pass mark: <b>${unit.test.passMark}%</b>. No second chances inside the test, so take your time. You can retake it any time.</p></div>` }],
     exercises,

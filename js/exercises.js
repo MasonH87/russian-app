@@ -197,48 +197,61 @@ function translate(ex, ctx) {
   };
 }
 
-/* ── Speak ── */
+/* ── Speak ──
+   ex.hide  = production: show only the English, learner must SAY the Russian (text revealed after grading)
+   ex.repeat = pronunciation: hear it, see it, repeat it */
 function speakEx(ex, ctx) {
   let attempts = 0;
+  const hide = !!ex.hide;
   const heard = h('div', { class: 'heard' });
   const mic = h('button', { class: 'mic-btn', type: 'button', 'aria-label': 'Record' }, '🎤');
-  const el = h('div', { class: 'ex' }, kindEl('Say it out loud'),
+  const ruText = h('div', { class: 'speak-text' + (hide ? ' hidden-ru' : ''), lang: 'ru' }, ex.text);
+  const el = h('div', { class: 'ex' }, kindEl(hide ? 'Say it in Russian' : ex.repeat ? 'Listen and repeat' : 'Say it out loud'),
     h('div', { class: 'speak-card' },
-      audioBtn(ex.text, { cls: 'sm' }),
-      h('div', { class: 'speak-text', lang: 'ru' }, ex.text),
-      h('div', { class: 'muted' }, ex.en || ''),
+      hide ? h('div', { class: 'speak-en' }, ex.en || '') : audioBtn(ex.text, { cls: 'sm' }),
+      ruText,
+      hide ? h('div', { class: 'muted small' }, 'Say the Russian out loud. The text appears after you answer.') : h('div', { class: 'muted' }, ex.en || ''),
       canListen() ? mic : null,
       heard,
     ));
   const actions = h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '10px' } });
   el.append(actions);
+  const reveal = () => { ruText.classList.remove('hidden-ru'); speak(ex.text); };
   const selfGrade = () => {
     actions.replaceChildren(
       h('button', { class: 'btn green sm', type: 'button', onclick: () => ctx.onAuto({ correct: true, expected: ex.text, explain: 'Self-graded. Ask your partner to check your pronunciation!' }) }, 'I said it ✓'),
-      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => ctx.onAuto({ correct: false, expected: ex.text, skipped: true }) }, 'Skip'),
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => ctx.onAuto({ correct: false, expected: ex.text, explain: 'Marked as not yet known. It will come back.' }) }, 'I did not know it'),
     );
   };
-  if (state.settings.autoplay) setTimeout(() => speak(ex.text), 350);
-  if (!canListen()) { heard.textContent = 'Speech recognition is not available in this browser, so grade yourself honestly.'; selfGrade(); }
+  if (state.settings.autoplay && !hide) setTimeout(() => speak(ex.text), 350);
+  if (!canListen()) {
+    if (hide) {
+      heard.textContent = 'Say it, then reveal the answer and grade yourself honestly.';
+      actions.replaceChildren(h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { reveal(); selfGrade(); } }, 'Reveal answer'));
+    } else { heard.textContent = 'Speech recognition is not available in this browser, so grade yourself honestly.'; selfGrade(); }
+  }
   else {
-    actions.replaceChildren(h('button', { class: 'btn ghost sm', type: 'button', onclick: () => ctx.onAuto({ correct: false, expected: ex.text, skipped: true }) }, "Can't speak right now"));
+    actions.replaceChildren(
+      hide ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { reveal(); ctx.onAuto({ correct: false, expected: ex.text, explain: 'Revealed. It will come back until you can say it unprompted.' }); } }, 'I don’t know it, reveal') : null,
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => ctx.onAuto({ correct: false, expected: ex.text, skipped: true }) }, "Can't speak right now"));
+    const targets = [ex.text, ...(ex.accept || [])].map(norm);
     mic.onclick = async () => {
       mic.classList.add('listening'); heard.textContent = 'Listening…';
       try {
         const alts = await listen();
         mic.classList.remove('listening');
-        const target = norm(ex.text);
-        const best = alts.map(a => ({ a, d: lev(norm(a), target) })).sort((x, y) => x.d - y.d)[0];
+        let best = { a: alts[0], d: Infinity };
+        for (const a of alts) for (const t of targets) { const d = lev(norm(a), t); if (d < best.d) best = { a, d, t }; }
         heard.textContent = `Heard: “${best.a}”`;
-        const ok = best.d <= Math.max(1, Math.floor(target.length * 0.35));
+        const ok = best.d <= Math.max(1, Math.floor((best.t || targets[0]).length * 0.35));
         attempts++;
-        if (ok) ctx.onAuto({ correct: true, expected: ex.text, heard: best.a });
-        else if (attempts >= 3) ctx.onAuto({ correct: false, expected: ex.text, heard: best.a, explain: 'The recogniser could not match it after 3 tries. Keep practising this one with your partner.' });
-        else heard.textContent += ' — try again, a little slower.';
+        if (ok) { if (hide) reveal(); ctx.onAuto({ correct: true, expected: ex.text, heard: best.a }); }
+        else if (attempts >= 3) { if (hide) reveal(); ctx.onAuto({ correct: false, expected: ex.text, heard: best.a, explain: 'The recogniser could not match it after 3 tries. Keep practising this one with your partner.' }); }
+        else heard.textContent += hide ? ' — not it yet. Try again.' : ' — try again, a little slower.';
       } catch (err) {
         mic.classList.remove('listening');
         heard.textContent = err.message === 'not-allowed' ? 'Microphone access was blocked. Allow it in your browser, or grade yourself.' : 'Did not catch that. Tap the mic and try again, or grade yourself.';
-        selfGrade();
+        if (hide) actions.replaceChildren(h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { reveal(); selfGrade(); } }, 'Reveal answer')); else selfGrade();
       }
     };
   }

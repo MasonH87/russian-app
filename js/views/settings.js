@@ -53,8 +53,9 @@ export function render() {
     diagnostics(),
     toggle('Auto-play audio', 'Play the Russian automatically when an exercise appears.', () => s.autoplay, v => s.autoplay = v),
     toggle('Slower speech', 'Speak at 80% speed everywhere (the 🐢 button is always slower still).', () => s.slowAudio, v => s.slowAudio = v),
+    toggle('Speaking focus (no typing)', 'Default. Typing exercises become “say it in Russian” (graded by speech recognition) or “tap what you heard”. Turn off to include typed spelling practice.', () => (s.focus || 'speaking') === 'speaking', v => s.focus = v ? 'speaking' : 'balanced'),
     toggle('Speaking exercises', canListen() ? 'Uses your microphone and the browser’s speech recognition.' : 'Speech recognition is unavailable here, so these are self-graded.', () => s.speakExercises, v => s.speakExercises = v),
-    toggle('On-screen Russian keyboard', 'Turn off once you have a Russian keyboard set up on your device.', () => s.keyboard, v => s.keyboard = v)));
+    toggle('On-screen Russian keyboard', 'Only used when Speaking focus is off. Turn off once you have a Russian keyboard on your device.', () => s.keyboard, v => s.keyboard = v)));
 
   const file = h('input', { type: 'file', accept: 'application/json', hidden: true });
   file.addEventListener('change', async () => {
